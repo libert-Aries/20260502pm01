@@ -1,0 +1,10 @@
+com\qianshi\image\ImageBatchProcessor.class
+com\qianshi\image\config\ImageFormat.class
+com\qianshi\image\config\ProcessConfig.class
+com\qianshi\image\monitor\ErrorLogger.class
+com\qianshi\image\processor\ImageProcessor$1.class
+com\qianshi\image\scanner\FileScanner.class
+com\qianshi\image\scanner\ImageFileInfo.class
+com\qianshi\image\processor\ImageProcessor.class
+com\qianshi\image\monitor\ProgressMonitor.class
+com\qianshi\image\config\WatermarkPosition.class
