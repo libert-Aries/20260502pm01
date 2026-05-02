@@ -1,8 +1,10 @@
 package com.qianshi.image;
 
+import com.qianshi.image.config.FontStyle;
 import com.qianshi.image.config.ImageFormat;
 import com.qianshi.image.config.ProcessConfig;
 import com.qianshi.image.config.WatermarkPosition;
+import com.qianshi.image.gui.ImageProcessorGUI;
 import com.qianshi.image.monitor.ErrorLogger;
 import com.qianshi.image.monitor.ProgressMonitor;
 import com.qianshi.image.processor.ImageProcessor;
@@ -17,18 +19,29 @@ import org.apache.commons.cli.Options;
 import org.apache.commons.cli.ParseException;
 import org.apache.commons.lang3.StringUtils;
 
+import javax.swing.*;
 import java.awt.*;
 import java.util.List;
 
 public class ImageBatchProcessor {
 
     public static void main(String[] args) {
-        Options options = createOptions();
-
         if (args.length == 0) {
-            printHelp(options);
-            System.exit(0);
+            try {
+                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+            } catch (Exception e) {
+                e.printStackTrace();
+            }
+            EventQueue.invokeLater(new Runnable() {
+                @Override
+                public void run() {
+                    new ImageProcessorGUI().setVisible(true);
+                }
+            });
+            return;
         }
+
+        Options options = createOptions();
 
         try {
             ProcessConfig config = parseArguments(args, options);
@@ -124,6 +137,20 @@ public class ImageBatchProcessor {
                 .desc("水印字体大小（默认 36）")
                 .build());
 
+        options.addOption(Option.builder("wf")
+                .longOpt("watermark-font")
+                .hasArg()
+                .argName("字体名")
+                .desc("水印字体名称（默认 Microsoft YaHei）")
+                .build());
+
+        options.addOption(Option.builder("wst")
+                .longOpt("watermark-style")
+                .hasArg()
+                .argName("样式")
+                .desc("水印字体样式: plain, bold, italic, bold-italic（默认 plain）")
+                .build());
+
         options.addOption(Option.builder("wo")
                 .longOpt("watermark-opacity")
                 .hasArg()
@@ -202,10 +229,48 @@ public class ImageBatchProcessor {
             config.setWatermarkMargin(Integer.parseInt(cmd.getOptionValue("watermark-margin")));
         }
 
-        if (cmd.hasOption("watermark-size")) {
-            int size = Integer.parseInt(cmd.getOptionValue("watermark-size"));
-            config.setWatermarkFont(new Font("Microsoft YaHei", Font.PLAIN, size));
+        String fontName = "Microsoft YaHei";
+        int fontStyle = Font.PLAIN;
+        int fontSize = 36;
+
+        if (config.getWatermarkFont() != null) {
+            fontName = config.getWatermarkFont().getName();
+            fontStyle = config.getWatermarkFont().getStyle();
+            fontSize = config.getWatermarkFont().getSize();
         }
+
+        if (cmd.hasOption("watermark-font")) {
+            fontName = cmd.getOptionValue("watermark-font");
+        }
+
+        if (cmd.hasOption("watermark-style")) {
+            String style = cmd.getOptionValue("watermark-style").toLowerCase().replace("-", "_");
+            try {
+                FontStyle fontStyleEnum = FontStyle.valueOf(style.toUpperCase());
+                switch (fontStyleEnum) {
+                    case PLAIN:
+                        fontStyle = Font.PLAIN;
+                        break;
+                    case BOLD:
+                        fontStyle = Font.BOLD;
+                        break;
+                    case ITALIC:
+                        fontStyle = Font.ITALIC;
+                        break;
+                    case BOLD_ITALIC:
+                        fontStyle = Font.BOLD | Font.ITALIC;
+                        break;
+                }
+            } catch (IllegalArgumentException e) {
+                throw new ParseException("无效的字体样式: " + cmd.getOptionValue("watermark-style"));
+            }
+        }
+
+        if (cmd.hasOption("watermark-size")) {
+            fontSize = Integer.parseInt(cmd.getOptionValue("watermark-size"));
+        }
+
+        config.setWatermarkFont(new Font(fontName, fontStyle, fontSize));
 
         if (cmd.hasOption("watermark-opacity")) {
             float opacity = Float.parseFloat(cmd.getOptionValue("watermark-opacity"));
@@ -295,20 +360,27 @@ public class ImageBatchProcessor {
         formatter.setWidth(100);
         
         System.out.println();
-        System.out.println("用法: java -jar image-processor.jar [选项]");
+        System.out.println("用法:");
+        System.out.println("  启动GUI界面:   java -jar image-processor.jar");
+        System.out.println("  命令行模式:   java -jar image-processor.jar [选项]");
         System.out.println();
         System.out.println("示例:");
-        System.out.println("  1. 批量压缩尺寸（保持比例）:");
+        System.out.println("  1. 启动图形界面（推荐）:");
+        System.out.println("     java -jar image-processor.jar");
+        System.out.println();
+        System.out.println("  2. 批量压缩尺寸（保持比例）:");
         System.out.println("     java -jar image-processor.jar -i ./input -o ./output -w 1920 -h 1080");
         System.out.println();
-        System.out.println("  2. 格式转换（PNG转JPG）:");
+        System.out.println("  3. 格式转换（PNG转JPG）:");
         System.out.println("     java -jar image-processor.jar -i ./input -o ./output -f jpg");
         System.out.println();
-        System.out.println("  3. 添加文字水印（右下角）:");
-        System.out.println("     java -jar image-processor.jar -i ./input -o ./output -wt \"我的水印\" -wp bottom-right");
+        System.out.println("  4. 添加文字水印（自定义字体）:");
+        System.out.println("     java -jar image-processor.jar -i ./input -o ./output -wt \"我的水印\" ");
+        System.out.println("        -wp bottom-right -wf \"Arial\" -wst bold -ws 48");
         System.out.println();
-        System.out.println("  4. 综合应用（压缩+格式转换+水印）:");
-        System.out.println("     java -jar image-processor.jar -i ./input -o ./output -w 1024 -f jpg -wt \"版权所有\"");
+        System.out.println("  5. 综合应用（压缩+格式转换+水印）:");
+        System.out.println("     java -jar image-processor.jar -i ./input -o ./output -w 1024 -f jpg ");
+        System.out.println("        -wt \"版权所有\" -wf \"Microsoft YaHei\" -wst bold-italic");
         System.out.println();
         System.out.println("可用选项:");
         formatter.printHelp("java -jar image-processor.jar [选项]", "选项列表:", options, "", true);
